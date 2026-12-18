@@ -418,6 +418,9 @@ function buildParkour(){const P=new THREE.Group();P.position.x=PKX;P.rotation.y=
  woodSign(lobby,'PARKOUR',PKX,3.4,-13.05,3.2,.6,0,'#ff8a3c',true);
  addColL(-13.55,-1.4,0,2.85,13.05,13.55);addColL(1.4,13.55,0,2.85,13.05,13.55);addColL(-13.55,PKX-1.4,0,2.85,-13.55,-13.05);addColL(PKX+1.4,13.55,0,2.85,-13.55,-13.05);addColL(-13.55,-13.05,0,2.85,-13.55,13.55);addColL(13.05,13.55,0,2.85,-13.55,-2.4);addColL(13.05,13.55,0,2.85,8.4,13.55)}
 /* ===== Monk Fest 2: structures, guns, poop ammo, modes, matchmaking ===== */
+/* temporary guest identity for this visit: a random id and a fun display name (shown above your monkey) */
+const GUEST=(()=>{const A=['Bouncy','Sneaky','Mighty','Fuzzy','Zippy','Goofy','Brave','Sleepy','Speedy','Jolly','Cheeky','Wild','Funky','Lucky'],N=['Banana','Coconut','Mango','Gorilla','Chimp','Baboon','Lemur','Papaya','Bonobo','Macaque','Kiwi','Gibbon','Tamarin','Peanut'],r=()=>Math.floor(Math.random()*1e9);return{id:'g'+r().toString(36).slice(0,7),name:A[r()%A.length]+' '+N[r()%N.length]+' '+(10+r()%90)}})();
+const cleanName=v=>String(v==null?'':v).replace(/[^A-Za-z0-9 #_-]/g,'').slice(0,26).trim()||'Monkey';
 const READY=5,MODES=[
  {n:'BATTLE ROYALE',s:'BATTLE ROYALE',team:0,resp:0,min:2,max:10,bots:5},
  {n:'FREE PLAY',s:'FREE PLAY',team:0,resp:1,min:1,max:10,bots:3,drop:1},
@@ -654,8 +657,11 @@ function lobbyCols(){/* cosmetics shop (walls, shelves, busts, roof) */addColL(5
  [[-4.2,-12.1],[4.2,-12.1],[-4.2,12.1],[4.2,12.1],[-12.1,-5.5],[-12.1,5.5]].forEach(([x,z])=>addColL(x-.33,x+.33,0,.56,z-.33,z+.33))}
 /* ---------- presence extras and remote players ---------- */
 function holdCode(i){const h=me.hold[i];return!h?-1:h.k==='g'?h.wi:9}
-function presExtra(LR){const now=performance.now();while(me.sh.length&&now-me.sh[0][8]>1300)me.sh.shift();return{gid:state==='play'?lastGo:0,ri:myIdx,tm:myTeam,q:me.q,qt:me.qt,qs:qsAt||0,go:me.go||null,hw:[holdCode(LR[0]),holdCode(LR[1])],sh:me.sh.map(s=>s.slice(0,8)),pp:piles.map(p=>[p.id,+p.p.x.toFixed(2),+p.p.y.toFixed(2),+p.p.z.toFixed(2)]),tk:me.tk,dl:state==='play'?me.dl:[]}}
-function remoteExtras(p,a,s,rel){const pid=p.peer;a.rel=rel;a.tk=s.tm>=0&&s.gid?'t'+s.tm:'r'+(s.ri|0);
+function presExtra(LR){const now=performance.now();while(me.sh.length&&now-me.sh[0][8]>1300)me.sh.shift();return{uid:GUEST.id,nm:GUEST.name,gid:state==='play'?lastGo:0,ri:myIdx,tm:myTeam,q:me.q,qt:me.qt,qs:qsAt||0,go:me.go||null,hw:[holdCode(LR[0]),holdCode(LR[1])],sh:me.sh.map(s=>s.slice(0,8)),pp:piles.map(p=>[p.id,+p.p.x.toFixed(2),+p.p.y.toFixed(2),+p.p.z.toFixed(2)]),tk:me.tk,dl:state==='play'?me.dl:[]}}
+function nameTag(a,nm,col){if(!a.tag){const cv=document.createElement('canvas');cv.width=384;cv.height=64;const tx=new THREE.CanvasTexture(cv),m=new THREE.Mesh(new THREE.PlaneGeometry(.66,.11),new THREE.MeshBasicMaterial({map:tx,transparent:true,alphaTest:.02}));m.cv=cv;m.tx=tx;m.renderOrder=5;scene.add(m);a.tag=m}if(a.tagT!==nm+col){a.tagT=nm+col;text(a.tag,nm,col)}}
+function shownName(p,s){const nm=cleanName(s.nm);let dup=false;if(room)for(const q of room.peers())if(q.peer!==p.peer&&q.presence&&cleanName(q.presence.nm)===nm){dup=true;break}if(!dup&&cleanName(GUEST.name)===nm)dup=true;return dup?nm+' #'+String(p.peer).slice(-3):nm}
+function remoteExtras(p,a,s,rel){const pid=p.peer;a.rel=rel;
+ {const tv=rel&&a.av.g.visible;nameTag(a,shownName(p,s),state==='play'&&isTeam()&&s.tm>=0?TEAMC[s.tm]:'#ffffff');a.tag.visible=tv;if(tv){a.tag.position.set(a.av.h.x,(a.av.fy!=null?a.av.fy:a.av.h.y-.68)+1.02,a.av.h.z);camera.getWorldQuaternion(a.tag.quaternion)}}a.tk=s.tm>=0&&s.gid?'t'+s.tm:'r'+(s.ri|0);
  if(!a.hm)a.hm=[null,null],a.hc=[-1,-1];[0,1].forEach(k=>{const c=rel&&Array.isArray(s.hw)&&(WPN[s.hw[k]]&&s.hw[k]!==5||s.hw[k]===9)?s.hw[k]:-1;if(c!==a.hc[k]){if(a.hm[k])scene.remove(a.hm[k]);a.hm[k]=c<0?null:c===9?heldPoop():gunMesh(c);if(a.hm[k]&&c!==9)scene.add(a.hm[k]);a.hc[k]=c}const m=a.hm[k];if(m){m.position.copy(k?a.av.r:a.av.l);const q=k?a.av.qr:a.av.ql;if(q)m.quaternion.copy(q)}});
  if(a.mk){a.mk.visible=rel&&state==='play'&&isTeam()&&s.tm>=0;if(a.mk.visible)a.mk.position.set(a.av.h.x,a.av.h.y+.75,a.av.h.z)}else if(rel&&state==='play'&&isTeam()&&s.tm>=0){a.mk=teamMark(s.tm);scene.add(a.mk)}
  if(a.mk&&a.mkt!==s.tm&&s.tm>=0){a.mk.material.color.setHex(TEAMH[s.tm]);a.mkt=s.tm}
@@ -663,7 +669,7 @@ function remoteExtras(p,a,s,rel){const pid=p.peer;a.rel=rel;a.tk=s.tm>=0&&s.gid?
  const seenP=new Set();if(rel&&Array.isArray(s.pp))s.pp.forEach(q=>{if(!Array.isArray(q)||q.length<4||!q.every(Number.isFinite))return;const key=pid+':'+q[0];seenP.add(key);let r=remPiles.get(key);if(!r){r={m:pileMesh(),pid,id:q[0]};r.m.position.set(q[1],q[2],q[3]);remPiles.set(key,r)}r.m.visible=!tkSet.has(key)});
  for(const[k,r]of remPiles)if(r.pid===pid&&!seenP.has(k)){scene.remove(r.m);remPiles.delete(k)}
  if(Array.isArray(s.tk)&&piles.length){const mine=myPid();s.tk.forEach(t=>{if(Array.isArray(t)&&t[0]===mine){const i=piles.findIndex(q=>q.id===t[1]);if(i>=0){scene.remove(piles[i].m);piles.splice(i,1)}}})}}
-function dropRemote(k,a){if(a.hm)a.hm.forEach(m=>m&&scene.remove(m));if(a.mk)scene.remove(a.mk);for(const[key,r]of remPiles)if(r.pid===k){scene.remove(r.m);remPiles.delete(key)}}
+function dropRemote(k,a){if(a.hm)a.hm.forEach(m=>m&&scene.remove(m));if(a.mk)scene.remove(a.mk);if(a.tag)scene.remove(a.tag);for(const[key,r]of remPiles)if(r.pid===k){scene.remove(r.m);remPiles.delete(key)}}
 
 /* lobby */
 {const pt=plankTex();pt.repeat.set(7,7);const lf=new THREE.Mesh(new THREE.PlaneGeometry(26.6,26.6),new THREE.MeshLambertMaterial({map:pt}));lf.rotation.x=-Math.PI/2;lf.position.y=.02;lobby.add(lf);
@@ -772,7 +778,7 @@ mb.go=btn(mnu,'PLAY',-.45,-.68,.82,.22,'#ff9f1c',()=>startPress());mb.lb=btn(mnu
 mnu.traverse(o=>{if(o.material){o.material.depthTest=false;o.material.depthWrite=false;o.renderOrder=o.position.z>.015?32:o.position.z>.005?31:30}});
 function roomLabel(){return netShort()}
 function joinRoom(code){if(state==='play'){mmStatus='Leave the match first';menuDraw();return}cancelQueue();mmStatus=code==='public'?'Joining the public room...':code?'Joining room '+code.toUpperCase()+'...':'Going solo';menuDraw();connect2(code).then(()=>{mmStatus=room?'Joined! Pick a mode and press PLAY':code?(netState==='off'?'You must be signed in and invited to play online':'Could not join ('+netCode+')'):'Solo: bots will fill the game';menuDraw()})}
-function menuDraw(){text(mT,'MONK FEST','#ffb347');text(mS,roomLabel(),'#cfe');mb.tp.paint('PLAY',mtab==='play'?'#1f7a5a':'#12413a');mb.tr.paint('ROOM',mtab==='room'?'#1f7a5a':'#12413a');mPlay.visible=mtab==='play';mRoom.visible=mtab==='room';
+function menuDraw(){text(mT,'YOU: '+GUEST.name,'#ffb347');text(mS,roomLabel(),'#cfe');mb.tp.paint('PLAY',mtab==='play'?'#1f7a5a':'#12413a');mb.tr.paint('ROOM',mtab==='room'?'#1f7a5a':'#12413a');mPlay.visible=mtab==='play';mRoom.visible=mtab==='room';
  MODES.forEach((md,i)=>mb['m'+i].paint(md.n,mode===i?'#2a7d4f':'#2a4535',me.q>=0&&mode!==i?'#9ab':'#fff'));[['auto'],[0],[1]].forEach((a,i)=>mb['p'+i].paint(['ROTATE MAPS','FOREST','SNOW'][i],mapPref===a[0]?'#2a7d4f':'#2a4535'));
  text(mCode,'CODE: '+mtyp.toUpperCase()+'_','#6bff9e');mb.go.paint(state==='play'?'RESUME':me.q>=0?'CANCEL':'PLAY  '+MODES[mode].n,'#ff9f1c','#201400');mb.lb.paint(state==='play'?'LEAVE MATCH':'CLOSE',state==='play'?'#a33':'#555');
  text(mQ,mmStatus||(state==='play'?MODES[mode].n+' in progress':isPublic()?'Public room: no bots, real players only':''),'#ffd23b')}
@@ -808,7 +814,7 @@ const seen=new Set(),mates=[];let humans=0,humansAlive=0;
 if(room)room.peers().forEach(p=>{try{if(p.isMe)return;const s=p.presence;if(!s||!Array.isArray(s.p)||!Array.isArray(s.l)||!Array.isArray(s.r)||s.p.length<4||s.l.length<3||s.r.length<3)return;seen.add(p.peer);const rel=(state==='lobby'&&s.st==='lobby')||(state==='play'&&s.st==='play'&&s.gid===lastGo);if(rel&&s.st==='play'){humans++;mates.push({hp:s.hp|0,tm:s.tm,ri:s.ri|0})}let a=avs.get(p.peer);
 if(!a||a.fi!==s.c||a.ai!==s.a||a.cu!==s.cc){if(a)kill(a.av);a={av:gorilla(s.c|0,s.a|0,s.cc),fi:s.c,ai:s.a,cu:s.cc,t:0,hl:null,hr:null,cd:0,tn:0};avs.set(p.peer,a);}
 const av=a.av,alive=(s.hp|0)>0;av.g.visible=alive&&rel;if(rel&&alive&&s.st==='play')humansAlive++;if(state==='lobby'&&me.q>=0&&s.go&&s.st==='play'&&s.go[0]!==lastGo&&s.go[2]===me.q&&Array.isArray(s.go[3])&&s.go[3].includes(myPid()))startMatch(true,s.go[0],s.go[1],s.go[2],s.go[3],false,false);av.dn=s.kd?1:0;
-a.th=new V(s.p[0],s.p[1],s.p[2]);if(s.kd)a.th.y=.35;av.h.lerp(a.th,.4);av.l.lerp(_a.set(...s.l),.4);av.r.lerp(_b.set(...s.r),.4);av.yaw=s.p[3];if(s.hr){av.pt=s.hr[0];av.rl=s.hr[1]}if(s.fy!=null)av.fy=av.fy==null?s.fy:av.fy+(s.fy-av.fy)*.4;av.mo=s.mo||0;av.gl=s.g?s.g[0]:0;av.gr=s.g?s.g[1]:0;if(s.qa){av.ql=av.ql||new THREE.Quaternion();av.qr=av.qr||new THREE.Quaternion();av.ql.slerp(_q.set(s.qa[0],s.qa[1],s.qa[2],s.qa[3]),.5);av.qr.slerp(_q.set(s.qa[4],s.qa[5],s.qa[6],s.qa[7]),.5)}if(s.fv){av.fvL=s.fv.slice(0,3);av.fvR=s.fv.slice(3)}pose(av);remoteExtras(p,a,s,rel);const foe=rel&&a.tk!==myTK(),from='r'+(s.ri|0);
+a.th=new V(s.p[0],s.p[1],s.p[2]);if(s.kd)a.th.y=.35;const smk=1-Math.exp(-dt*30);av.h.lerp(a.th,smk);av.l.lerp(_a.set(...s.l),smk);av.r.lerp(_b.set(...s.r),smk);av.yaw=s.p[3];if(s.hr){av.pt=s.hr[0];av.rl=s.hr[1]}if(s.fy!=null)av.fy=av.fy==null?s.fy:av.fy+(s.fy-av.fy)*smk;av.mo=s.mo||0;av.gl=s.g?s.g[0]:0;av.gr=s.g?s.g[1]:0;if(s.qa){av.ql=av.ql||new THREE.Quaternion();av.qr=av.qr||new THREE.Quaternion();av.ql.slerp(_q.set(s.qa[0],s.qa[1],s.qa[2],s.qa[3]),.5);av.qr.slerp(_q.set(s.qa[4],s.qa[5],s.qa[6],s.qa[7]),.5)}if(s.fv){av.fvL=s.fv.slice(0,3);av.fvR=s.fv.slice(3)}pose(av);remoteExtras(p,a,s,rel);const foe=rel&&a.tk!==myTK(),from='r'+(s.ri|0);
 if(p.updatedAt!==a.t){const dtp=(p.updatedAt-a.t)/1000;[[s.l,'hl'],[s.r,'hr']].forEach(([h,k])=>{const n=new V(...h);if(foe&&a[k]&&dtp>.03&&dtp<.35&&alive&&me.hp>0&&a.cd<=0&&rt>READY&&n.distanceTo(a[k])/dtp>2.8&&bodyD(n)<.5){hurt(18*(s.bm?2:1),from);knock(n,n.distanceTo(a[k])/dtp);a.cd=.5}a[k]=n});if(s.sk){const tp=new V(s.sk[3],s.sk[4],s.sk[5]);if(foe&&a.tk2&&dtp>.03&&dtp<.35&&alive&&me.hp>0&&a.cd<=0&&rt>READY&&tp.distanceTo(a.tk2)/dtp>2.5&&bodyD(tp)<.55){hurt(22,from);knock(tp,tp.distanceTo(a.tk)/dtp);a.cd=.5}a.tk2=tp}else a.tk2=null;a.t=p.updatedAt}if(s.sk&&rel){if(!a.sm){a.sm=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,1,6),TM);scene.add(a.sm)}a.sm.visible=true;link(a.sm,new V(s.sk[0],s.sk[1],s.sk[2]),new V(s.sk[3],s.sk[4],s.sk[5]))}else if(a.sm)a.sm.visible=false;a.cd-=dt}catch(err){}});
 for(const[k,a]of avs)if(!seen.has(k)){kill(a.av);if(a.sm)scene.remove(a.sm);dropRemote(k,a);avs.delete(k)}
 /* bots */
@@ -820,7 +826,7 @@ if(state==='lobby'){mmTick();info=me.q>=0?'IN QUEUE: '+MODES[me.q].n:'LOBBY  -  
 if(menuOpen&&(mmT-=dt)<=0){mmT=.5;menuDraw()}
 hudT-=dt;if(hudT<=0){hudT=.25;drawHUD(msg,info)}
 /* presence */
-const now=performance.now();if(room&&now-lastPres>70){lastPres=now;const LR=MF_lr(),f=a=>[+a.x.toFixed(2),+a.y.toFixed(2),+a.z.toFixed(2)];room.presence(presSafe(Object.assign({p:[...f(hpos),+e.y.toFixed(2)],hr:[+e.x.toFixed(2),+e.z.toFixed(2)],l:f(hp3[LR[0]]),r:f(hp3[LR[1]]),hp:Math.max(0,Math.round(me.hp)),c:cfg.fur,cc:CUSTOM,a:wearCode(),bm:me.bm>0?1:0,st:state,fy:+Math.max(0,hpos.y-EYE).toFixed(2),mo:+micLvl.toFixed(2),sk:me.sk||null,fv:[...fvf(ctrls[LR[0]]),...fvf(ctrls[LR[1]])].map(v=>+v.toFixed(1)),qa:[...grips[LR[0]].getWorldQuaternion(_q).toArray(),...grips[LR[1]].getWorldQuaternion(_q).toArray()].map(v=>+v.toFixed(2)),kd:me.kd>0?1:0,g:[ctrls[LR[0]].userData.grip?1:0,ctrls[LR[1]].userData.grip?1:0]},presExtra(LR)))).catch(presErr)}
+const now=performance.now();if(room&&now-lastPres>45){lastPres=now;const LR=MF_lr(),f=a=>[+a.x.toFixed(2),+a.y.toFixed(2),+a.z.toFixed(2)];room.presence(presSafe(Object.assign({p:[...f(hpos),+e.y.toFixed(2)],hr:[+e.x.toFixed(2),+e.z.toFixed(2)],l:f(hp3[LR[0]]),r:f(hp3[LR[1]]),hp:Math.max(0,Math.round(me.hp)),c:cfg.fur,cc:CUSTOM,a:wearCode(),bm:me.bm>0?1:0,st:state,fy:+Math.max(0,hpos.y-EYE).toFixed(2),mo:+micLvl.toFixed(2),sk:me.sk||null,fv:[...fvf(ctrls[LR[0]]),...fvf(ctrls[LR[1]])].map(v=>+v.toFixed(1)),qa:[...grips[LR[0]].getWorldQuaternion(_q).toArray(),...grips[LR[1]].getWorldQuaternion(_q).toArray()].map(v=>+v.toFixed(2)),kd:me.kd>0?1:0,g:[ctrls[LR[0]].userData.grip?1:0,ctrls[LR[1]].userData.grip?1:0]},presExtra(LR)))).catch(presErr)}
 /* my arms */
 const[LI,RI]=MF_lr();mine.h.copy(hpos);mine.l.copy(hp3[LI]);mine.r.copy(hp3[RI]);mine.yaw=e.y;mine.gl=ctrls[LI].userData.grip?1:0;mine.gr=ctrls[RI].userData.grip?1:0;mine.fvL=fvf(ctrls[LI]);mine.fvR=fvf(ctrls[RI]);mine.ql=grips[LI].getWorldQuaternion(mine.ql||new THREE.Quaternion());mine.qr=grips[RI].getWorldQuaternion(mine.qr||new THREE.Quaternion());pose(mine);frameMirror(hp3,e)}
 /* ---------- loop ---------- */
@@ -839,21 +845,70 @@ function mark(){[...furs.children].forEach((b,i)=>b.classList.toggle('on',i===cf
 const chips=s=>[...s].map(l=>{const k=CC.find(c=>c[0]===l);return '<span class="chip" style="background:'+(k?k[1]:'#7a8')+'"></span>'}).join('');
 let roomCap=null,uiMode='pub',pend='';
 function pubMsg(t){try{cpuMsg=t;gtDraw()}catch(e){}}
-var netState='checking',netCode='',netConn=false;
+var netState='checking',netCode='',netConn=false,netRetry=0,netTimer=0,lastCode='public';
 function netText(){if(netState==='checking')return'Checking online play...';if(netState==='joining')return'Connecting to online play...';if(netState==='solo')return'Solo mode (offline). Pick PUBLIC in the menu to play online.';
+ if(netState==='off'&&MP_KIND==='none')return'Online play is not set up yet: the game server address (MP_SERVER) is missing from index.html.';
  if(netState==='off')return'Online play is OFF for you right now. To play with friends, everyone must be signed in to Claude and invited to this game by email (the owner opens Share and invites each friend). People who open the public link can only play solo. [reason: '+(netCode==='no_room'?'not admitted to the room (public link, signed out, or not invited)':netCode)+']';
- if(netState==='error')return'Online error ('+netCode+'). Try reloading the page.';const n=room?Math.max(0,room.peers().length-1):0;return(netConn?'ONLINE':'Reconnecting')+': '+(roomCode==='public'?'public room':'room '+roomCode.toUpperCase())+'  -  '+n+' other player'+(n===1?'':'s')+' here'}
-function netShort(){if(netState==='off')return'OFFLINE  -  sign in + get invited  ['+(netCode==='no_room'?'not admitted':netCode)+']';if(netState==='error')return'ONLINE ERROR: '+netCode;if(netState==='solo')return'SOLO (OFFLINE)';if(netState!=='on')return'CONNECTING...';const n=room?room.peers().length:1;return(netConn?'':'(reconnecting) ')+(roomCode==='public'?'PUBLIC ROOM':'PRIVATE ROOM  '+roomCode.toUpperCase())+'  -  '+n+' online'}
+ if(netState==='retry')return netCode==='limit_reached'?'This room is full (16 players). Trying again soon...':MP_KIND==='ws'?'Can\'t reach the game server right now. Trying again automatically...':'Connection lost ('+netCode+'). Reconnecting automatically...';if(netState==='error')return'Online error ('+netCode+'). Try reloading the page.';const n=room?Math.max(0,room.peers().length-1):0;return(netConn?'ONLINE':'Reconnecting...')+': '+(roomCode==='public'?'public room':'room '+roomCode.toUpperCase())+'  -  '+n+' other player'+(n===1?'':'s')+' here.  You are '+GUEST.name}
+function netShort(){if(netState==='off'&&MP_KIND==='none')return'OFFLINE  -  no game server set up';if(netState==='retry'&&netCode==='limit_reached')return'ROOM FULL  -  retrying...';if(netState==='off')return'OFFLINE  -  sign in + get invited  ['+(netCode==='no_room'?'not admitted':netCode)+']';if(netState==='retry')return'RECONNECTING...';if(netState==='error')return'ONLINE ERROR: '+netCode;if(netState==='solo')return'SOLO (OFFLINE)';if(netState!=='on')return'CONNECTING...';const n=room?room.peers().length:1;return(netConn?'':'(reconnecting) ')+(roomCode==='public'?'PUBLIC ROOM':'PRIVATE ROOM  '+roomCode.toUpperCase())+'  -  '+n+' online'}
 function netShow(){const el=$('net');if(el)el.textContent=netText();try{if(menuOpen)menuDraw()}catch(e){}}
 const NOCONN=['not_granted','not_permitted','revoked','capability_disabled','capability_removed'];
-function netFail(e){netCode=(e&&e.code)||'error';netState=NOCONN.includes(netCode)?'off':'error';netShow()}
+function netFail(e){netCode=(e&&e.code)||'error';if(NOCONN.includes(netCode)){netState='off';netShow();return}
+ /* the platform already rides out short drops; if the room itself ends, join it again with a growing wait */
+ if(lastCode&&!netTimer){const code=lastCode,wait=Math.min(30000,2000*Math.pow(2,netRetry++));netState='retry';netShow();netTimer=setTimeout(()=>{netTimer=0;enter(code)},wait)}else{netState='error';netShow()}}
 function presSafe(o){const f=v=>typeof v==='number'?(isFinite(v)?v:0):Array.isArray(v)?v.map(f):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,f(x)])):v;const s=f(o);if(JSON.stringify(s).length>3500){s.dl=(s.dl||[]).slice(-25);s.sh=(s.sh||[]).slice(-4);s.tk=(s.tk||[]).slice(-4);s.pp=(s.pp||[]).slice(-4);if(JSON.stringify(s).length>3900){s.sh=[];s.tk=[];s.pp=[];s.sk=null}}return s}
 function presErr(e){const c=(e&&e.code)||'error';if(c==='upstream_error'||c==='invalid_argument')return;netFail(e)}
-(async()=>{try{roomCap=await claude.use('room')}catch(e){}if(!roomCap){$('mh').disabled=$('mj').disabled=$('mpub').disabled=true;setMode('solo');netState='off';netCode='no_room';netShow();pubMsg('OFFLINE: SIGN IN + GET INVITED')}else if(uiMode==='pub'&&!room)enter('public')})();
-async function enter(code){if(room){try{await room.leave()}catch(e){}room=null}roomCode='';$('code').innerHTML='';if(!code){netState='solo';netShow();$('stat').textContent='Solo: 5 bots will fight you.';pubMsg('SOLO MODE');resetRound(round);return}
+/* ===== multiplayer connection layer: Monk Fest's own WebSocket server (Cloudflare) =====
+   Anyone can play: no accounts and no keys. Paste your server address below (step 6 of the setup).
+   It must start with wss:// and must NOT end with a slash. Nothing secret goes in this file. */
+const MP_SERVER='wss://monkfest-mp.demetrimorales31.workers.dev';
+const MP_READY=/^wss:\/\/[a-z0-9.-]+(:\d+)?$/i.test(MP_SERVER)&&!/PASTE-YOUR/i.test(MP_SERVER);
+const MP_SEND_MS=60;   // send my state at most about 16 times a second
+/* Same calls the game already uses: join(name) -> room with presence(), peers(), onPeers(), onConnection(), connected(), leave() */
+function wsRoomCap(){if(!MP_READY||typeof WebSocket==='undefined')return null;return{join:name=>wsJoin(name)}}
+function wsJoin(name){return new Promise((resolve,reject)=>{
+ let ws=null,myId=null,alive=true,conn=false,settled=false,tries=0,retryT=0,sendT=0,lastSent=0,dirty=false,cache=null,pingT=0;
+ const peers=new Map(),connL=[],peerL=[],errL=[];let mine={};
+ const peerObj=(id,presence,t)=>Object.freeze({peer:id,by:null,isMe:false,sameTab:false,kind:'viewer',guest:true,presence:presence||{},updatedAt:t||Date.now()});
+ const changed=()=>{cache=null;peerL.forEach(f=>{try{f({peers:api.peers()})}catch(e){}})};
+ const setConn=c=>{if(conn===c)return;conn=c;connL.forEach(f=>{try{f(c)}catch(e){}})};
+ function flush(){sendT=0;if(!dirty||!ws||ws.readyState!==1)return;dirty=false;lastSent=performance.now();try{ws.send(JSON.stringify({t:'st',s:mine}))}catch(e){}}
+ function open(){
+  try{ws=new WebSocket(MP_SERVER+'/room/'+encodeURIComponent(name))}catch(e){fail('upstream_error');return}
+  const sock=ws,timer=setTimeout(()=>{if(sock===ws&&!myId)try{sock.close()}catch(e){}},10000);
+  sock.onmessage=ev=>{if(sock!==ws)return;let m;try{m=JSON.parse(ev.data)}catch(e){return}if(!m||typeof m!=='object')return;
+   if(m.t==='welcome'&&typeof m.id==='string'){clearTimeout(timer);myId=m.id;tries=0;peers.clear();(Array.isArray(m.peers)?m.peers:[]).forEach(id=>{if(typeof id==='string')peers.set(id,peerObj(id))});setConn(true);changed();dirty=true;flush();if(!settled){settled=true;resolve(api)}}
+   else if(m.t==='join'&&typeof m.id==='string'&&m.id!==myId){if(!peers.has(m.id)){peers.set(m.id,peerObj(m.id));changed()}}
+   else if(m.t==='leave'&&typeof m.id==='string'){if(peers.delete(m.id))changed()}
+   else if(m.t==='st'&&typeof m.id==='string'&&m.id!==myId&&m.s&&typeof m.s==='object'&&!Array.isArray(m.s)){const fresh=!peers.has(m.id);peers.set(m.id,peerObj(m.id,Object.freeze(m.s),Date.now()));cache=null;if(fresh)changed()}
+   else if(m.t==='full'){clearTimeout(timer);if(!settled){settled=true;alive=false;reject({code:'limit_reached',message:'room full'})}}};
+  sock.onclose=()=>{clearTimeout(timer);if(sock!==ws)return;myId=null;setConn(false);if(peers.size){peers.clear();changed()}
+   if(!alive)return;if(!settled){if(++tries>=3){settled=true;alive=false;reject({code:'upstream_error',message:'cannot reach the game server'});return}}
+   /* reconnect automatically: 1, 2, 4, 8 then every 15 seconds */
+   const wait=Math.min(15000,1000*Math.pow(2,Math.min(tries++,4)));retryT=setTimeout(()=>{retryT=0;if(alive)open()},wait)};
+  sock.onerror=()=>{}}
+ function fail(code){if(!settled){settled=true;alive=false;reject({code,message:code})}}
+ const api={
+  presence(patch){if(!patch||typeof patch!=='object')return Promise.reject({code:'invalid_argument'});for(const k in patch){if(patch[k]===null)delete mine[k];else mine[k]=patch[k]}const j=JSON.stringify(mine);if(j.length>5500)return Promise.reject({code:'invalid_argument',message:'state too big'});dirty=true;
+   const wait=MP_SEND_MS-(performance.now()-lastSent);if(wait<=0)flush();else if(!sendT)sendT=setTimeout(flush,wait);return Promise.resolve()},
+  peers(){if(!cache){cache=[Object.freeze({peer:myId||'me',by:null,isMe:true,sameTab:true,kind:'viewer',guest:true,presence:mine,updatedAt:Date.now()})];for(const p of peers.values())cache.push(p);Object.freeze(cache)}return cache},
+  onPeers(f,err){peerL.push(f);if(err)errL.push(err);setTimeout(()=>{try{f({peers:api.peers()})}catch(e){}},0);return()=>{const i=peerL.indexOf(f);if(i>=0)peerL.splice(i,1)}},
+  onConnection(f,err){connL.push(f);setTimeout(()=>{try{f(conn)}catch(e){}},0);return()=>{const i=connL.indexOf(f);if(i>=0)connL.splice(i,1)}},
+  connected(){return conn},
+  async leave(){alive=false;clearTimeout(retryT);clearTimeout(sendT);clearInterval(pingT);try{ws&&ws.close(1000,'leave')}catch(e){}peers.clear();cache=null;setConn(false)},
+  name};
+ /* keep-alive so idle connections are not dropped (answered by the server without waking it) */
+ pingT=setInterval(()=>{if(ws&&ws.readyState===1)try{ws.send('ping')}catch(e){}},25000);
+ /* a player whose connection died without saying goodbye stops sending; drop them after 12 seconds of silence */
+ const staleT=setInterval(()=>{if(!alive){clearInterval(staleT);return}const now=Date.now();let ch=false;for(const[id,p]of peers)if(p.presence&&p.presence.p&&now-p.updatedAt>12000){peers.delete(id);ch=true}if(ch)changed()},2000);
+ open()})}
+
+const MP_KIND=MP_READY?'ws':(typeof claude!=='undefined'&&claude&&claude.use?'claude':'none');
+(async()=>{try{roomCap=wsRoomCap();if(!roomCap&&MP_KIND==='claude')roomCap=await claude.use('room')}catch(e){}if(!roomCap){$('mh').disabled=$('mj').disabled=$('mpub').disabled=true;setMode('solo');netState='off';netCode='no_room';netShow();pubMsg('OFFLINE: SIGN IN + GET INVITED')}else if(uiMode==='pub'&&!room)enter('public')})();
+async function enter(code){if(room){try{await room.leave()}catch(e){}room=null}roomCode='';$('code').innerHTML='';if(!code){lastCode='';if(netTimer){clearTimeout(netTimer);netTimer=0}netState='solo';netShow();$('stat').textContent='Solo: 5 bots will fight you.';pubMsg('SOLO MODE');if(state!=='play')resetRound(round);return}
 if(!roomCap){netState='off';netShow();pubMsg('OFFLINE: SIGN IN + GET INVITED');return}
-netState='joining';netShow();try{room=await roomCap.join('gor-'+code);roomCode=code;netState='on';netConn=room.connected?room.connected():true;$('code').innerHTML=code==='public'?'<p>Public room</p>':'<p>Room code '+chips(code)+'</p>';
- room.onPeers(()=>netShow(),netFail);if(room.onConnection)room.onConnection(c=>{netConn=c;netShow()},netFail);netShow();pubMsg(code==='public'?'IN PUBLIC ROOM':'IN ROOM '+code.toUpperCase());resetRound(round)}
+lastCode=code;netState='joining';netShow();try{room=await roomCap.join('gor-'+code);roomCode=code;netState='on';netRetry=0;netConn=room.connected?room.connected():true;$('code').innerHTML=code==='public'?'<p>Public room</p>':'<p>Room code '+chips(code)+'</p>';
+ room.onPeers(()=>netShow(),netFail);if(room.onConnection)room.onConnection(c=>{netConn=c;netShow()},netFail);netShow();pubMsg(code==='public'?'IN PUBLIC ROOM':'IN ROOM '+code.toUpperCase());if(state!=='play')resetRound(round)}
 catch(e){room=null;netFail(e);pubMsg(netState==='off'?'OFFLINE: SIGN IN + GET INVITED':'COULD NOT JOIN ('+netCode+')')}}
 function setMode(m){uiMode=m;['mpub','mh','mj','ms'].forEach(i=>$(i).classList.toggle('on',i==={pub:'mpub',host:'mh',join:'mj',solo:'ms'}[m]));$('pad').hidden=m!=='join'}
 $('ms').onclick=()=>{setMode('solo');enter('')};
@@ -864,6 +919,6 @@ function showPend(){$('code').innerHTML='<p>Enter code '+chips(pend)+'</p>'}
 CC.forEach(([l,c])=>{const b=document.createElement('button');b.className='sw';b.style.background=c;b.onclick=()=>{if(pend.length<4){pend+=l;showPend();if(pend.length===4)enter(pend)}};$('pad').append(b)});
 const del=document.createElement('button');del.textContent='Clear';del.onclick=()=>{pend='';showPend()};$('pad').append(del);
 ['mp0','mp1','mp2'].forEach((id,i)=>{$(id).onclick=()=>{mapPref=i?i-1:'auto';['mp0','mp1','mp2'].forEach(x=>$(x).classList.toggle('on',x===id));applyMap(pickMap(round))}});mark();build();
-const vr=$('vr');addEventListener('error',e=>{vr.textContent='Error: '+e.message});vr.disabled=false;vr.textContent='Enter VR';async function goVR(){startMic();try{if(!navigator.xr)throw new Error('No WebXR here. Open in the Quest Browser.');const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});renderer.xr.setSession(s);$('menu').hidden=true;toLobby();s.addEventListener('end',()=>{$('menu').hidden=false})}catch(e){vr.textContent='VR failed: '+(e.message||e.name)}}vr.onclick=goVR;
+const vr=$('vr');addEventListener('error',e=>{vr.textContent='Error: '+e.message});vr.disabled=false;vr.textContent='Enter VR';async function goVR(){startMic();try{if(!navigator.xr)throw new Error('No WebXR here. Open in the Quest Browser.');const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});renderer.xr.setSession(s);$('menu').hidden=true;toLobby();if(roomCap&&!room&&!netTimer&&netState!=='solo'&&netState!=='off')enter('public');s.addEventListener('end',()=>{$('menu').hidden=false})}catch(e){vr.textContent='VR failed: '+(e.message||e.name)}}vr.onclick=goVR;
 if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(ok){vr.textContent='Enter VR';vr.disabled=false;vr.onclick=goVR}else vr.textContent='VR not available here (open on Quest Browser)'}).catch(()=>{vr.textContent='VR not available here'});else vr.textContent='VR not available here (open on Quest Browser)';
 </script></body></html>
