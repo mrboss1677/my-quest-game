@@ -35,7 +35,7 @@ small{opacity:.8}
 <div class="card" hidden><b>Map</b><div class="row"><button id="mp0" class="on">Rotate maps</button><button id="mp1">Forest</button><button id="mp2">Snow Christmas</button></div><small>Online rooms always rotate maps each round.</small></div>
 <button id="vr" disabled>Checking VR...</button>
 <small id="net" style="margin-top:10px;max-width:460px;color:#ffd23b;font-weight:bold">Checking online play...</small>
-<small style="margin-top:8px">In VR you start in the lobby and join the public room automatically. Press B or Y for the menu: game modes, maps, public room or private codes. Push off the ground with your hands to move. Grip = grab guns and poop, trigger = shoot. Eat 2 fruits to poop, then touch the poop to your gun to load it. Right thumbstick = turn. Open a chest by gripping its gold latch and lifting the lid. Let go of a gun while swinging to throw it. Grip a tree branch and yank to pull it off. Change your name on the lobby computer (NAME tab). Pull your hands back along the floor to run, shove walls to push off, push down hard to jump, rest your hands on the floor to stop. Tune push strength, momentum, friction and max speed on the computer (MOVE tab). Tracked hands work too: fist = grip, pinch = shoot.</small>
+<small style="margin-top:8px">In VR you start in the lobby and join the public room automatically. Press B or Y for the menu: game modes, maps, public room or private codes. Push off the ground with your hands to move. Grip = grab guns and poop, trigger = shoot. Eat 2 fruits to poop, then touch the poop to your gun to load it. Right thumbstick = turn. Open a chest by gripping its gold latch and lifting the lid. Let go of a gun while swinging to throw it. Grip a tree branch and yank to pull it off. Change your name on the lobby computer (NAME tab). Pull your hands back along the floor to run, shove walls to push off, push down hard to jump, rest your hands on the floor to stop. You also stop when you land. Tune push strength, momentum, friction and max speed on the computer (MOVE tab). Tracked hands work too: fist = grip, pinch = shoot.</small>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -349,16 +349,18 @@ function MF_tongue(av){const T=av.tongue;if(!T||!T.mesh||!T.mesh.visible)return;
 function MF_lr(){return(ctrls[0].userData.hand==='right'||ctrls[1].userData.hand==='left')?[1,0]:[0,1]}
 const UP=new V(0,1,0),_a=new V(),_b=new V(),_mv=[...Array(9)].map(()=>new V()),_sb2=new V();
 /* movement settings you can change on the lobby computer (MOVE tab); saved on this device */
-const MVD={p:1,m:.4,f:3,s:11},MVR={p:[.5,2.5,.1],m:[0,1,.1],f:[0,8,.5],s:[4,16,1]},MV=Object.assign({},MVD);
-if(cfg.mvv!==4){delete cfg.mv;cfg.mvv=4}
+const MVD={p:1,j:1.2,m:.4,f:6,s:11},MVR={p:[.5,2.5,.1],j:[.5,2.5,.1],m:[0,1,.1],f:[0,10,.5],s:[4,16,1]},MV=Object.assign({},MVD);
+if(cfg.mvv!==5){delete cfg.mv;cfg.mvv=5}
 if(cfg.mv&&typeof cfg.mv==='object')for(const k in MVD){const v=+cfg.mv[k];if(Number.isFinite(v))MV[k]=clamp(v,MVR[k][0],MVR[k][1])}
 function mvSet(k,d){const r=MVR[k];MV[k]=+clamp(MV[k]+d*r[2],r[0],r[1]).toFixed(2);cfg.mv=Object.assign({},MV);try{localStorage.setItem('jt',JSON.stringify(cfg))}catch(e){}}
 function mvReset(){Object.assign(MV,MVD);cfg.mv=Object.assign({},MV);try{localStorage.setItem('jt',JSON.stringify(cfg))}catch(e){}}
 /* grip physics: PUSH_DEAD = tiny hand motions (tracking jitter) that do not count as a push, RET_V = above this speed a hand swinging
    forward against your motion counts as the return swing of a run, AIRDRAG = drag in the air, GLIDE0/GLIDE1 = how fast you slow down
    on the ground with your hands off the floor (less with more MOMENTUM). FRICTION sets how hard a resting hand grips the floor.
-   UPMAX = fastest launch from pushing down, HANDMAX = fastest hand speed that counts (a tracking glitch that jumps a hand cannot fling you). */
-const PUSH_DEAD=.15,RET_V=.6,AIRDRAG=.3,GLIDE0=.5,GLIDE1=4,UPMAX=4,HANDMAX=8,WG_LIFE=30,MFP=[],MTP=[],MWL=[],MGR=[0,0,0],MFH=[];
+   UPMAX = fastest launch from pushing down (times JUMP STRENGTH), HANDMAX = fastest hand speed that counts (a tracking glitch that jumps a
+   hand cannot fling you), ENDG = how gently a hand at the end of its stroke slows you, RET = braking (m/s per second) from a return swing,
+   LAND_T = time in the air after which touching down counts as a landing (you stop when you land). */
+const PUSH_DEAD=.15,RET_V=.6,AIRDRAG=.3,GLIDE0=.5,GLIDE1=4,UPMAX=4,HANDMAX=8,ENDG=2.1,RET=4.5,LAND_T=.1,WG_LIFE=30,MFP=[],MTP=[],MWL=[],MGR=[0,0,0],MFH=[];
 const _E1=new V(),_P1=new V(),_D1=new V();
 function arm(up,fo,el,S,H0,sd,by,sh,wr,hg){if(sh)sh.position.copy(S);const H=hg&&wr?H0.clone().add(new V(0,0,1).applyQuaternion(hg.quaternion).add(S.clone().sub(H0).normalize()).normalize().multiplyScalar(.05)):H0;if(hg&&wr)link(wr,H.clone(),H0.clone());const L1=.33,L2=.33;_D1.subVectors(H,S);const d=_D1.length()||.001;_D1.divideScalar(d);if(d>=L1+L2-.001){_E1.copy(S).addScaledVector(_D1,L1*d/(L1+L2))}else{const a=(L1*L1-L2*L2+d*d)/(2*d),hh=Math.sqrt(Math.max(0,L1*L1-a*a));_P1.set(Math.sin(by)*.3+Math.cos(by)*sd*.6,-1,Math.cos(by)*.3-Math.sin(by)*sd*.6);_P1.addScaledVector(_D1,-_P1.dot(_D1));if(_P1.lengthSq()<1e-6)_P1.set(0,-1,0);_P1.normalize();_E1.copy(S).addScaledVector(_D1,a).addScaledVector(_P1,hh)}link(up,S.clone(),_E1.clone());link(fo,_E1.clone(),H.clone());el.position.copy(_E1)}
 function link(c,a,b){_a.subVectors(b,a);const len=_a.length();c.position.copy(a).addScaledVector(_a,.5);c.scale.set(1,Math.max(len,.01),1);c.quaternion.setFromUnitVectors(UP,_a.normalize())}
@@ -945,9 +947,9 @@ const sVl=lab(sndG,-.45,.3,.6,.2),sVv=lab(sndG,.2,.3,.3,.2),sMl=lab(sndG,-.45,0,
 btn(sndG,'-',-.05,.3,.18,.2,'#12413a',()=>{sfxVol(Math.round(SFX.vol*10-1)/10);gtDraw()});btn(sndG,'+',.45,.3,.18,.2,'#12413a',()=>{sfxVol(Math.round(SFX.vol*10+1)/10);gtDraw()});
 const sMb=btn(sndG,'ON',.2,0,.4,.2,'#12413a',()=>{SFX.mus=SFX.mus?0:1;cfg.mus=SFX.mus;try{localStorage.setItem('jt',JSON.stringify(cfg))}catch(e){}gtDraw()});
 btn(sndG,'TEST SOUND',0,-.32,.7,.2,'#2a5db0',()=>sfx('loot',null,4));
-const MVL=[['p','PUSH STRENGTH'],['m','MOMENTUM'],['f','FRICTION'],['s','MAX SPEED']],mvV={};
-MVL.forEach(([k,n],r)=>{const y=.36-r*.22,l=lab(moveG,-.45,y,.62,.17);text(l,n,'#6bff9e');btn(moveG,'-',-.02,y,.18,.17,'#12413a',()=>{mvSet(k,-1);gtDraw()});mvV[k]=lab(moveG,.22,y,.3,.17);btn(moveG,'+',.46,y,.18,.17,'#12413a',()=>{mvSet(k,1);gtDraw()})});
-btn(moveG,'RESET',0,-.53,.5,.15,'#555',()=>{mvReset();gtDraw()});
+const MVL=[['p','PUSH STRENGTH'],['j','JUMP STRENGTH'],['m','MOMENTUM'],['f','FRICTION'],['s','MAX SPEED']],mvV={};
+MVL.forEach(([k,n],r)=>{const y=.4-r*.19,l=lab(moveG,-.45,y,.62,.17);text(l,n,'#6bff9e');btn(moveG,'-',-.02,y,.18,.17,'#12413a',()=>{mvSet(k,-1);gtDraw()});mvV[k]=lab(moveG,.22,y,.3,.17);btn(moveG,'+',.46,y,.18,.17,'#12413a',()=>{mvSet(k,1);gtDraw()})});
+btn(moveG,'RESET',0,-.57,.5,.14,'#555',()=>{mvReset();gtDraw()});
 const cV=[0,1,2].map(i=>lab(colG,.05,.3-i*.27,.3,.2));
 ['RED','GREEN','BLUE'].forEach((n,i)=>{const l=lab(colG,-.55,.3-i*.27,.4,.2);text(l,n,['#ff6b6b','#6bff9e','#6b9bff'][i]);btn(colG,'-',-.2,.3-i*.27,.18,.2,'#12413a',()=>chg(i,-1));btn(colG,'+',.3,.3-i*.27,.18,.2,'#12413a',()=>chg(i,1))});
 const sw=new THREE.Mesh(new THREE.PlaneGeometry(.35,.75),new THREE.MeshBasicMaterial({color:CUSTOM}));sw.position.set(.62,.1,.01);colG.add(sw);
@@ -962,7 +964,7 @@ function adj(k,d){if(k==='a')turnAng=clamp(turnAng+d,15,90);else turnSpd=clamp(t
 btn(turnG,'-',-.1,.08,.18,.2,'#12413a',()=>adj('a',-15));btn(turnG,'+',.4,.08,.18,.2,'#12413a',()=>adj('a',15));btn(turnG,'-',-.1,-.2,.18,.2,'#12413a',()=>adj('s',-1));btn(turnG,'+',.4,-.2,.18,.2,'#12413a',()=>adj('s',1));
 function setTurn(t){turnMode=t;cfg.turn=t;try{localStorage.setItem('jt',JSON.stringify(cfg))}catch(e){}gtDraw()}
 function gtDraw(){text(gtT,{room:'ROOM',name:'YOUR NAME',color:'COLOR',turn:'TURN',game:'GAME MODE',move:'MOVEMENT',sound:'SOUND'}[tab],'#6bff9e');GTABS.forEach(t=>tb[t].paint(t.toUpperCase(),tab===t?'#1f7a5a':'#12413a'));[['snap',tS,'SNAP'],['smooth',tM,'SMOOTH'],['off',tO,'OFF']].forEach(a=>a[1].paint(a[2],turnMode===a[0]?'#1f7a5a':'#12413a'));text(aL,'SNAP ANGLE','#6bff9e');text(aV,turnAng+' deg','#fff');text(sL,'SMOOTH SPEED','#6bff9e');text(sV,String(turnSpd),'#fff');tb.play.paint('PLAY','#ff9f1c','#201400');text(rD,'CODE: '+typed.toUpperCase()+'_','#6bff9e');text(gtM,cpuMsg,'#cfe',gtM.cv.height*.7);cV.forEach((l,i)=>text(l,String(ccv[i]),'#fff'));g0.paint('BATTLE ROYALE',mode===0?'#1f7a5a':'#12413a');g1.paint('FREE PLAY',mode===1?'#1f7a5a':'#12413a');[['auto',m0,'ROTATE'],[0,m1,'FOREST'],[1,m2,'SNOW']].forEach(a=>a[1].paint(a[2],mapPref===a[0]?'#1f7a5a':'#12413a'));
- text(nD,'NAME: '+typedN+'_','#6bff9e');text(sVl,'VOLUME','#6bff9e');text(sVv,Math.round(SFX.vol*10)+' / 10','#fff');text(sMl,'XMAS MUSIC','#6bff9e');sMb.paint(SFX.mus?'ON':'OFF',SFX.mus?'#1f7a5a':'#555');MVL.forEach(([k])=>text(mvV[k],k==='p'?MV.p.toFixed(1)+'x':k==='m'?Math.round(MV.m*100)+'%':k==='f'?MV.f.toFixed(1):MV.s+' m/s','#fff'))}
+ text(nD,'NAME: '+typedN+'_','#6bff9e');text(sVl,'VOLUME','#6bff9e');text(sVv,Math.round(SFX.vol*10)+' / 10','#fff');text(sMl,'XMAS MUSIC','#6bff9e');sMb.paint(SFX.mus?'ON':'OFF',SFX.mus?'#1f7a5a':'#555');MVL.forEach(([k])=>text(mvV[k],k==='p'?MV.p.toFixed(1)+'x':k==='j'?MV.j.toFixed(1)+'x':k==='m'?Math.round(MV.m*100)+'%':k==='f'?MV.f.toFixed(1):MV.s+' m/s','#fff'))}
 function setTab(t){tab=t;roomG.visible=t==='room';colG.visible=t==='color';turnG.visible=t==='turn';gameG.visible=t==='game';nameG.visible=t==='name';sndG.visible=t==='sound';moveG.visible=t==='move';if(t==='move')cpuMsg='TUNE HOW YOU MOVE  -  SAVED ON THIS HEADSET';if(t==='name')cpuMsg='NOW: '+GUEST.name.toUpperCase()+'  -  TYPE A NEW NAME, THEN SAVE';gtDraw()}
 cpuMsg='JOINING PUBLIC ROOM...';setTab('room');
 /* shops */
@@ -1045,7 +1047,8 @@ ctrls.forEach((c,i)=>{const u=c.userData;if(!u.init){u.lp.copy(u.vl);u.init=1}u.
      of a run) only brakes lightly, and never while your other hand is pushing, so it cannot cancel a push.
    - WALLS: your body is pushed straight off a wall by exactly as far as your real hand goes into it, in the same frame, so your
      real hand and the gorilla hand stay together; shoving a wall launches you away. No climbing: walls never lift you.
-   - hands off the floor: you glide and slow down (less with more MOMENTUM); in the air you keep your momentum. MAX SPEED is a soft limit.
+   - hands off the floor: on the ground you slow down quickly (FRICTION); in the air you keep your momentum, and you stop when you land.
+     JUMP STRENGTH scales the launch from pushing down. MAX SPEED is a soft limit.
    - gravity always applies, body movement is sub-stepped so the head cannot pass through walls, and hands are swept so they cannot either */
 const gk=1-Math.exp(-dt*2*MV.f),FP=MFP,TP=MTP,WL=MWL,GR=MGR,FH=MFH,wc=_mv[5].set(0,0,0);let ret=0;FP.length=TP.length=WL.length=FH.length=0;GR[0]=GR[1]=GR[2]=0;
 for(let i=0;i<2;i++){const u=ctrls[i].userData,T=hp3[i];if(!u.pl)u.pl=u.vl.clone();const raw=_mv[3].subVectors(u.vl,u.pl).divideScalar(dtc);u.pl.copy(u.vl);
@@ -1058,7 +1061,7 @@ for(let i=0;i<2;i++){const u=ctrls[i].userData,T=hp3[i];if(!u.pl)u.pl=u.vl.clone
  if(r.lengthSq()>HANDMAX*HANDMAX)r.setLength(HANDMAX);
  if(N.y>.5){/* FLOOR or a box top. The frame a hand first touches does not push (its speed before touching does not count) */
   if(!was||gl)continue;
-  const kn=-r.dot(N);if(kn>PUSH_DEAD)up=Math.max(up,Math.min(UPMAX,(kn-PUSH_DEAD)*MV.p));
+  const kn=-r.dot(N);if(kn>PUSH_DEAD)up=Math.max(up,Math.min(UPMAX*MV.j,(kn-PUSH_DEAD)*MV.p*MV.j));
   FH.push(-r.x*MV.p,-r.z*MV.p);
  }else{/* WALL or any steep surface */
   const hl=Math.hypot(N.x,N.z);if(hl<.3)continue;
@@ -1082,22 +1085,24 @@ if(FP.length===6&&FP[0]*FP[3]+FP[1]*FP[4]<-.3*FP[2]*FP[5]){const f=_mv[0].set(0,
 for(let k=0;k<FP.length;k+=3){const ds=FP[k+2],ux=FP[k]/ds,uz=FP[k+1]/ds,al=pv.x*ux+pv.z*uz;if(al<ds){pv.x+=ux*(ds-al);pv.z+=uz*(ds-al)}const a2=pv.x*ux+pv.z*uz;pv.x-=(pv.x-ux*a2)*gk;pv.z-=(pv.z-uz*a2)*gk}
 for(let k=0;k<TP.length;k+=3){const ds=TP[k+2],ux=TP[k]/ds,uz=TP[k+1]/ds,al=pv.x*ux+pv.z*uz;if(al<ds){pv.x+=ux*(ds-al);pv.z+=uz*(ds-al)}}
 /* with no hand pushing: */
-if(FP.length||TP.length){}else if(GR[2]){/* a resting hand grips you to a stop; a hand still moving at the end of its stroke slows you more gently toward its speed */const tx=GR[0]/GR[2],tz=GR[1]/GR[2],g=tx||tz?1-Math.exp(-dt*.7*MV.f):gk;pv.x+=(tx-pv.x)*g;pv.z+=(tz-pv.z)*g}
-else if(ret){const vs=Math.hypot(pv.x,pv.z),k=Math.max(0,vs-1.5*MV.f*dt)/vs;pv.x*=k;pv.z*=k}
+if(FP.length||TP.length){}else if(GR[2]){/* a resting hand grips you to a stop; a hand still moving at the end of its stroke slows you more gently toward its speed */const tx=GR[0]/GR[2],tz=GR[1]/GR[2],g=tx||tz?1-Math.exp(-dt*ENDG):gk;pv.x+=(tx-pv.x)*g;pv.z+=(tz-pv.z)*g}
+else if(ret){const vs=Math.hypot(pv.x,pv.z),k=Math.max(0,vs-RET*dt)/vs;pv.x*=k;pv.z*=k}
 /* a hand on a wall stops you moving into the wall; pushing into it launches you off it at the hand's speed */
 for(let k=0;k<WL.length;k+=4){const nx=WL[k],nz=WL[k+1],kn=WL[k+2],vn=pv.x*nx+pv.z*nz;if(vn<kn){pv.x+=nx*(kn-vn);pv.z+=nz*(kn-vn)}}
 if(up>-1e8&&up>pv.y)pv.y=up;
 if(nt)me.wasA=true;else if(me.wasA){me.wasA=false;if(can&&pv.y>.8){pv.y*=1+.3*MV.m;const hs=Math.hypot(pv.x,pv.z),k=Math.min(1+.15*MV.m,MV.s/Math.max(hs,1e-6));if(k>1){pv.x*=k;pv.z*=k}}}
 /* a hand pushing down on the floor carries your weight while it pushes; otherwise gravity always pulls */if(!(up>.3))pv.y-=G*dt;
-/* air drag; on the ground with your hands off the floor you glide and slow down (MOMENTUM) */
+/* air drag; on the ground with your hands off the floor you slow down quickly (more with FRICTION, less with MOMENTUM) */
 {const gd=dolly.position.y<OFF+.02||me.gnd,air=Math.exp(-AIRDRAG*(1-MV.m)*dt);pv.x*=air;pv.z*=air;
- if(gd&&!nt){const fr=Math.exp(-(GLIDE0+GLIDE1*(1-MV.m))*dt);pv.x*=fr;pv.z*=fr}
+ if(gd&&!nt){const fr=Math.exp(-(GLIDE0+GLIDE1*(1-MV.m))*MV.f/3*dt);pv.x*=fr;pv.z*=fr}
  if(gd&&!FP.length&&!TP.length&&!WL.length&&pv.x*pv.x+pv.z*pv.z<(nt?.0004:.0025)){pv.x=0;pv.z=0}}
 {const hs=Math.hypot(pv.x,pv.z);if(hs>MV.s){const k=1-(1-MV.s/hs)*(1-Math.exp(-dt*6));pv.x*=k;pv.z*=k}}
 /* whatever is left of your real hand's depth in a wall is removed by moving the body straight back out, this frame */
 for(let k=0;k<WL.length;k+=4){const nx=WL[k],nz=WL[k+1],c=WL[k+3]-Math.max(0,pv.x*nx+pv.z*nz)*dt-(wc.x*nx+wc.z*nz);if(c>0){wc.x+=nx*c;wc.z+=nz*c}}
 /* move the body in small steps so a fast body cannot pass through anything solid */
 {const st=Math.min(8,Math.max(1,Math.ceil((pv.length()*dt+wc.length())/.08)));for(let s=0;s<st;s++){dolly.position.addScaledVector(pv,dt/st).addScaledVector(wc,1/st);if(dolly.position.y<OFF){dolly.position.y=OFF;if(pv.y<0)pv.y=0}me.gnd=false;colBody(pv,CL)}}
+/* landing: whenever you come down onto the ground or a box top after being in the air, you stop (unless a hand is pushing right then) */
+{const gd2=dolly.position.y<OFF+.005||me.gnd;if(gd2){if((me.at||0)>LAND_T&&!FP.length){pv.x=0;pv.z=0}me.at=0}else me.at=(me.at||0)+dt}
 me.bv.copy(pv);
 const lb=state==='lobby';if(lb){camera.getWorldPosition(_hb);const ox=_hb.x-dolly.position.x,oz=_hb.z-dolly.position.z,p=pkClamp(_hb.x-LB.x,_hb.z-LB.z,pk.px,pk.pz);pk.px=p[0];pk.pz=p[1];dolly.position.x=LB.x+p[0]-ox;dolly.position.z=LB.z+p[1]-oz;frameParkour(dt)}else{const dx2=dolly.position.x,dz2=dolly.position.z,d=Math.hypot(dx2,dz2);if(d>MR-1){dolly.position.x=dx2*(MR-1)/d;dolly.position.z=dz2*(MR-1)/d}}
 /* hands follow the controllers right after the body moved (no lag) and stop at anything solid */
