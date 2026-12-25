@@ -258,7 +258,7 @@ function hMuTick(dt){const c=SFX.ctx;if(!c)return;if(SFX.bed&&!SFX.loops.bed){co
    GRAPHICS FROM THE UNREAL GAME: the same textures, the same baked light (with its direction), the same glow and sky.
    Every level is drawn by one shader, so the headset only has a few things to draw.
    ===================================================================================== */
-const GX={ver:'743e0e7e',E:{},ready:false,tex:null,have:new Set(),mats:{},t:{value:0},exp:{value:.88},tn:{value:0},tp:{value:[]},td:{value:[]},tc:{value:[]},pp:{value:new THREE.Vector4(0,0,0,1)},pc:{value:new THREE.Color(0,0,0)},prog:0,need:30,pr:null,img:{},fc:{value:new THREE.Color(0)},fr:{value:new THREE.Vector2(900,1000)},eg:{value:1},wrap:0,amb:null,props:{},live:[]};
+const GX={ver:'9ab86240',E:{},ready:false,tex:null,have:new Set(),mats:{},t:{value:0},exp:{value:.88},tn:{value:0},tp:{value:[]},td:{value:[]},tc:{value:[]},pp:{value:new THREE.Vector4(0,0,0,1)},pc:{value:new THREE.Color(0,0,0)},prog:0,need:30,pr:null,img:{},fc:{value:new THREE.Color(0)},fr:{value:new THREE.Vector2(900,1000)},eg:{value:1},wrap:0,amb:null,props:{},live:[]};
 for(let i=0;i<3;i++){GX.tp.value.push(new THREE.Vector4());GX.td.value.push(new THREE.Vector4());GX.tc.value.push(new THREE.Vector3())}
 function gxUrl(n){return'assets/'+n+'?v='+GX.ver}
 async function gxGet(n){let r;for(let k=0;k<3;k++){try{r=await fetch(gxUrl(n));if(r.ok)break}catch(e){if(k===2)throw e}await new Promise(q=>setTimeout(q,400*(k+1)))}if(!r||!r.ok)throw new Error('could not load '+n);const b=await r.blob();GX.prog++;return b}
@@ -414,7 +414,8 @@ vec4 e=viewMatrix*w;vZ=-e.z;gl_Position=projectionMatrix*e;}`,
  fragmentShader:GXC+`uniform vec3 uSH[4];uniform sampler2D uE;uniform vec3 uFur,uSkin,uCol;uniform sampler2D uMap,uNm;uniform float uRg,uMt,uEm,uEk,uWet,uK,uBl,uLd;uniform vec2 uGz;uniform sampler2D uN;in vec3 vP;in vec3 vN;in vec2 vU;in float vZ;out vec4 oC;
 #ifdef FUR
 in vec4 vC;in vec4 vM;in vec3 vRest;in vec3 vRN;uniform sampler2D uG;
-vec3 gW3;vec3 gTri(sampler2D t,vec3 q){return texture(t,q.zy).rgb*gW3.x+texture(t,q.xz).rgb*gW3.y+texture(t,q.xy).rgb*gW3.z;}
+vec3 gW3;vec3 gBump(vec3 N,float h,float k){vec3 dx=dFdx(vP),dy=dFdy(vP),r1=cross(dy,N),r2=cross(N,dx);float de=dot(dx,r1);return normalize(abs(de)*N-sign(de)*k*(dFdx(h)*r1+dFdy(h)*r2)+N*1e-9);}
+vec3 gTri(sampler2D t,vec3 q){return texture(t,q.zy).rgb*gW3.x+texture(t,q.xz).rgb*gW3.y+texture(t,q.xy).rgb*gW3.z;}
 #endif
 #ifdef VC
 in vec3 vC3;
@@ -424,10 +425,13 @@ in vec3 vR;
 #endif
 void main(){vec3 N=normalize(vN),V=normalize(cameraPosition-vP);if(!gl_FrontFacing)N=-N;vec3 A=uCol;float ro=uRg,met=uMt,em=uEm,ao=1.,gls=0.,she=0.;
 #ifdef FUR
-ao=vC.b;ro=vM.y;if(vC.a<.5){/* two colours with a clean edge between them, a little lighter in the middle */float r1=length(vRest-vec3(0.,205.,-35.))/31.,r2=length(vRest-vec3(0.,132.,-52.))/44.,k=max(1.-smoothstep(.885,.925,r1),1.-smoothstep(.815,.855,r2)),ct=max(1.-smoothstep(.35,.92,r1),1.-smoothstep(.45,.84,r2)),ed=max(1.-smoothstep(.925,1.03,r1),1.-smoothstep(.855,.95,r2));
-vec3 fu=uFur*mix(1.,.80,ed)*mix(1.12,.92,smoothstep(120.,275.,vRest.y)),sk=mix(uSkin*vec3(.86,.78,.70),uSkin*vec3(1.10,1.10,1.08),ct);A=mix(fu,sk,k);she=mix(1.,.45,k);}
-else{/* eyes and eyelids */float sd=sign(vRest.x);vec3 d=normalize((vRest-vec3(sd*17.2,235.,-36.6))/vec3(10.75,11.05,7.5));float f=atan(d.y,-d.z),fu=mix(1.80,-.22,uLd),fl=mix(-1.80,-.22,uLd),w=max(fwidth(f),.004),up=smoothstep(-w,w,f-fu),lo=smoothstep(-w,w,fl-f),lid=max(up,lo);
-vec3 g=normalize(vec3(-sin(uGz.x)*1.15-sd*.055,sin(uGz.y)*1.15,-1.));float an=acos(clamp(dot(d,g),-1.,1.)),wa=max(fwidth(an),.004),pu=1.-smoothstep(.555-wa,.555+wa,an);
+ao=vC.b;ro=vM.y;vec3 fr=fwidth(vRest);float px=max(fr.x,max(fr.y,fr.z)),dent=0.;if(vC.a<.5){/* two colours with a clean edge between them, a little lighter in the middle */float r1=length(vRest-vec3(0.,205.,-35.))/31.,r2=length(vRest-vec3(0.,132.,-52.))/44.,k=max(1.-smoothstep(.885,.925,r1),1.-smoothstep(.815,.855,r2)),ct=max(1.-smoothstep(.35,.92,r1),1.-smoothstep(.45,.84,r2)),ed=max(1.-smoothstep(.925,1.03,r1),1.-smoothstep(.855,.95,r2));
+vec3 fu=uFur*mix(1.,.80,ed)*mix(1.12,.92,smoothstep(120.,275.,vRest.y)),sk=mix(uSkin*vec3(.86,.78,.70),uSkin*vec3(1.10,1.10,1.08),ct);A=mix(fu,sk,k);she=mix(1.,.45,k);
+/* the smile and the two nostrils, measured from the monkey in Blender */float ax=abs(vRest.x),fro=smoothstep(-34.,-38.,vRest.z)*step(r1,.98),md=(vRest.y-197.2-.0095*ax*ax)/sqrt(1.+.000361*ax*ax),hw=.47*(1.-pow(min(ax/21.8,1.),7.)),aa=max(px,.10),ml=clamp((hw-abs(md))/aa+.5,0.,1.)*min(1.,hw*2.4/aa)*step(ax,21.8),en=1.-smoothstep(16.,22.5,ax);
+vec2 np=vec2(ax-5.38,vRest.y-223.17);float ne=length(vec2(dot(np,vec2(.899,.438))/1.98,dot(np,vec2(-.438,.899))/1.20)),nl=clamp((1.-ne)*1.35/aa+.5,0.,1.);
+float cr=exp(-md*md*.75)*en,ns=1.-smoothstep(.9,2.1,ne);A*=1.-fro*(cr*.24+ns*.30);A*=1.+fro*.10*en*exp(-(md+2.1)*(md+2.1)*.6);A=mix(A,vec3(.050,.0195,.0112),ml*fro*.96);A=mix(A,vec3(.0062,.0034,.0026),nl*fro);she*=1.-max(ml,nl)*fro;dent=-fro*(cr*.8+ns*1.2);}
+else{/* eyes and eyelids */float sd=sign(vRest.x);vec3 d=normalize((vRest-vec3(sd*17.2,235.,-36.6))/vec3(10.75,11.05,7.5));float f=atan(d.y,-d.z),fu=mix(1.80,-.22,uLd),fl=mix(-1.80,-.22,uLd),w=max(px*.115,.004),up=smoothstep(-w,w,f-fu),lo=smoothstep(-w,w,fl-f),lid=max(up,lo);
+vec3 g=normalize(vec3(-sin(uGz.x)*1.15-sd*.055,sin(uGz.y)*1.15,-1.));float an=acos(clamp(dot(d,g),-1.,1.)),wa=max(px*.095,.004),pu=1.-smoothstep(.555-wa,.555+wa,an);
 A=mix(vec3(.86,.86,.84)*mix(1.,.90,smoothstep(.75,1.25,acos(clamp(-d.z,-1.,1.)))),vec3(.0045,.0045,.0060),pu);A*=mix(.42,1.,smoothstep(0.,.42,fu-f))*mix(.75,1.,smoothstep(0.,.25,f-fl));ro=.16;gls=1.-lid;
 float ln=1.-smoothstep(.045,.075,min(abs(f-fu),abs(f-fl))+(1.-lid)*.03);vec3 L=mix(uFur*1.75+.012,vec3(.445,.233,.129),.30);L*=mix(.80,1.12,smoothstep(0.,.55,min(abs(f-fu),abs(f-fl))));L=mix(L,uFur*.30,ln*.85);A=mix(A,L,lid);ro=mix(ro,.75,lid);she=lid*.8;}
 /* blood in the fur and open wounds */if(uBl>.003||vM.z>.004){gW3=abs(vRN);gW3*=gW3;gW3/=gW3.x+gW3.y+gW3.z+1e-5;vec3 q=vRest*.0062;float n=gTri(uN,q).r,n2=gTri(uN,q*2.7+.3).r,n3=gTri(uN,q*8.).r,fx=1.-step(.5,vC.a);
@@ -435,7 +439,8 @@ float ln=1.-smoothstep(.045,.075,min(abs(f-fu),abs(f-fl))+(1.-lid)*.03);vec3 L=m
 float s=vM.w*1.25*min(1.,uBl*1.8)-.10+(n-.5)*.75+(ru-.5)*1.1*min(1.,vM.w*2.+lo*.5)+uBl*(.34+.10*lo-.20*hd)-.12+(n2-.5)*.45+(n3-.5)*.12;s=mix(s,min(s*.6-.12,.5),1.-fx)*step(.003,uBl);float so=smoothstep(.0,.22,s),bl=smoothstep(.17,.23,s),th=smoothstep(.24,.70,s);
 A=mix(A,A*vec3(.50,.24,.20),so*fx);A=mix(A,mix(vec3(.17,.0045,.0035),vec3(.045,.0012,.001),th),bl*.93);ro=mix(ro,.6,so*.5);ro=mix(ro,.40,bl);float h=n3*.25+th*.6+n2*.2;
 float w=smoothstep(.30,.62,vM.z)*fx;if(vM.z>.004&&fx>.5){vec3 f=gTri(uG,vRest*.034);f*=f;float fl=dot(f,vec3(.5,.35,.15));vec3 m=mix(vec3(.115,.0050,.0032),vec3(.36,.030,.018),smoothstep(.02,.30,fl)*.75+n3*.35);m*=.70+.6*n2;m=mix(m,vec3(.022,.0009,.0007),smoothstep(.40,1.,vC.r)*.80);m=mix(m,vec3(.46,.31,.17)*(.45+.65*n3),vC.g*(.50+.35*n2));float rim=smoothstep(.12,.32,vM.z)*(1.-smoothstep(.42,.66,vM.z));A=mix(A,m,w);A=mix(A,vec3(.34,.105,.05)*(.45+.7*n3),rim*.55);float dr=smoothstep(.50,.60,n2*.6+ru*.4)*w;A=mix(A,vec3(.075,.0018,.0014),dr*.75);ro=mix(ro,.36+.22*n3+.25*vC.r,max(w,rim));h=mix(h,n3*.8+fl*1.6,w);}
-vec3 dx=dFdx(vP),dy=dFdy(vP),r1=cross(dy,N),r2=cross(N,dx);float de=dot(dx,r1),k3=max(bl*.0035,w*.0065);N=normalize(abs(de)*N-sign(de)*k3*(dFdx(h)*r1+dFdy(h)*r2)+N*1e-9);}
+N=gBump(N,h,max(bl*.0035,w*.0065));}
+N=gBump(N,dent,.0021);
 #endif
 #ifdef VC
 A*=pow(vC3,vec3(2.2));
