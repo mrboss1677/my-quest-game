@@ -259,7 +259,7 @@ function hMuTick(dt){const c=SFX.ctx;if(!c)return;if(SFX.bed&&!SFX.loops.bed){co
    GRAPHICS FROM THE UNREAL GAME: the same textures, the same baked light (with its direction), the same glow and sky.
    Every level is drawn by one shader, so the headset only has a few things to draw.
    ===================================================================================== */
-const GX={ver:'1faa025a',E:{},ready:false,tex:null,have:new Set(),mats:{},t:{value:0},exp:{value:.88},tn:{value:0},tp:{value:[]},td:{value:[]},tc:{value:[]},pp:{value:new THREE.Vector4(0,0,0,1)},pc:{value:new THREE.Color(0,0,0)},prog:0,need:30,pr:null,img:{},fc:{value:new THREE.Color(0)},fr:{value:new THREE.Vector2(900,1000)},eg:{value:1},wrap:0,amb:null,props:{},live:[]};
+const GX={ver:'3eb24f27',E:{},ready:false,tex:null,have:new Set(),mats:{},t:{value:0},exp:{value:.88},tn:{value:0},tp:{value:[]},td:{value:[]},tc:{value:[]},pp:{value:new THREE.Vector4(0,0,0,1)},pc:{value:new THREE.Color(0,0,0)},prog:0,need:30,pr:null,img:{},fc:{value:new THREE.Color(0)},fr:{value:new THREE.Vector2(900,1000)},eg:{value:1},wrap:0,amb:null,props:{},live:[]};
 for(let i=0;i<3;i++){GX.tp.value.push(new THREE.Vector4());GX.td.value.push(new THREE.Vector4());GX.tc.value.push(new THREE.Vector3())}
 function gxUrl(n){return'assets/'+n+'?v='+GX.ver}
 async function gxGet(n){let r;for(let k=0;k<3;k++){try{r=await fetch(gxUrl(n));if(r.ok)break}catch(e){if(k===2)throw e}await new Promise(q=>setTimeout(q,400*(k+1)))}if(!r||!r.ok)throw new Error('could not load '+n);const b=await r.blob();GX.prog++;return b}
@@ -486,7 +486,7 @@ vec3 E=max(uSH[0]+uSH[1]*N.x+uSH[2]*N.y+uSH[3]*N.z,uSH[0]*.10)*uK;
 #endif
 vec3 c=A*E*(1.-met);
 #ifdef FUR
-c*=pow(vec3(mix(ao,sqrt(ao),gHd)),vec3(1.05,1.25,1.35));{float nv=1.-clamp(dot(N,V),0.,1.);c+=mix(A,vec3(dot(A,vec3(.4,.4,.2))),.25)*E*she*ao*(1.1*nv*nv*nv+.16*nv);}
+c*=pow(vec3(mix(ao,pow(ao,.28),gHd)),vec3(1.05,1.25,1.35));{float nv=1.-clamp(dot(N,V),0.,1.);c+=mix(A,vec3(dot(A,vec3(.4,.4,.2))),.25)*E*she*ao*(1.1*nv*nv*nv+.16*nv);}
 #endif
 float gl=1.-ro;vec3 R=reflect(-V,N),F=mix(vec3(.04),A,met),Fr=F+(max(vec3(gl),F)-F)*pow(1.-clamp(dot(V,N),0.,1.),5.);
 vec3 lr=max(uSH[0]+(uSH[1]*R.x+uSH[2]*R.y+uSH[3]*R.z)*1.35,vec3(0.))*uK;if(uEk*uEg>0.){vec3 ev=textureLod(uE,gxOct(R),ro*5.5).rgb;lr=mix(lr,ev*ev*4.,uEk*uEg*.65);}c+=lr*Fr*(gl*gl*.85+.15*gl)*ao;
